@@ -1,0 +1,42 @@
+services:
+  visits-db:
+    image: postgres:16
+    container_name: visits-db
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASS}
+      POSTGRES_DB: ${DB_NAME}
+    volumes:
+      - visits-db-data:/var/lib/postgresql/data
+    ports:
+      - "5434:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: visits-go-backend
+    environment:
+      POSTGRES_CONN_STR: postgresql://${DB_USER}:${DB_PASS}@visits-db:5432/${DB_NAME}
+    depends_on:
+      visits-db:
+        condition: service_healthy
+    ports:
+      - "8082:8080"
+
+  nginx:
+    image: nginx:latest
+    container_name: visits-go-nginx
+    ports:
+      - "81:80"
+    volumes:
+      - ./nginx/app.conf:/etc/nginx/conf.d/default.conf
+      - ./nginx/index.html:/usr/share/nginx/html/index.html
+    depends_on:
+      - backend
+
+volumes:
+  visits-db-data:
